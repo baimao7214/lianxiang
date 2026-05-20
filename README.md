@@ -1,232 +1,144 @@
 # LianXiang
 
-> A knowledge graph engine that actually understands relationships, not just keywords.
+Something I've been hacking on — a knowledge graph system that reads your docs, figures out how everything connects, and lets you ask questions against that structure instead of just keyword matching.
 
-I got tired of traditional RAG systems that treat knowledge as flat text chunks. You ask "how does React's state management compare to Vue's?" and you get back a bunch of loosely related paragraphs with no structure. LianXiang builds an actual knowledge graph from your documents, then uses that graph structure to reason about relationships — not just find similar text.
+The basic idea: most RAG systems treat documents as bags of text chunks. You ask a question, they find similar chunks, stuff them into a prompt, and hope the LLM figures it out. It works okay for simple stuff, but the moment you ask something that requires understanding *relationships* — "how does X compare to Y", "what depends on Z", "why did we choose A over B" — it falls apart because the chunks don't carry structural context.
 
-**Status:** Actively building. Core pipeline works end-to-end. UI is functional but rough. Lots of optimization ahead.
-
----
-
-## What it does
-
-**Feed it documents** → It extracts entities and relationships using a 3-stage LLM pipeline, builds a knowledge graph in Neo4j, and indexes everything in a vector database.
-
-**Ask it questions** → Instead of just similarity search, it traverses the knowledge graph to find structural relationships, combines that with vector search and full-text search, then uses multiple AI agents to reason about the answer.
-
-**See your knowledge** → Interactive 3D visualization of the knowledge graph. Click on "React" and see all its relationships — what it uses, what it's part of, what it contrasts with — rendered as a navigable graph.
+LianXiang builds an actual graph. Entities become nodes, relationships become edges, and queries traverse that graph to find connected knowledge. Still early days, but the results are promising.
 
 ---
 
-## The interesting parts
+## How it works
 
-### 3-Stage Entity Extraction
+The pipeline has three main stages:
 
-Most entity extraction just throws a prompt at GPT and hopes for the best. We do three passes:
+**1. Ingest** — Feed it Markdown files, web pages, or whatever. It chunks the content, then runs each chunk through a 3-stage LLM extraction process: first pass catches everything (high recall), second pass filters out noise (high precision), third pass extracts relationships between the verified entities. Entities get deduplicated across documents — if "React" appears in 5 different docs, it's one node with all the connections merged.
 
-```
-Stage 1 (High Recall)  → "Extract EVERYTHING that might be an entity"
-Stage 2 (High Precision) → "Now tell me which of these are actually real entities"
-Stage 3 (Relations)     → "Given these verified entities, what are the relationships?"
-```
+**2. Query** — Ask a question in natural language. A lightweight LLM figures out what kind of question it is and what entities are involved. Then three retrieval strategies run in parallel: graph traversal (follow edges from the mentioned entities), vector search (semantic similarity), and full-text search (keyword matching). Results get fused using Reciprocal Rank Fusion, with a 1.5x boost for graph results since structural relationships are usually more valuable than surface-level text similarity.
 
-This costs more tokens (obviously), but the accuracy is noticeably better. Entity disambiguation handles cases where "React", "React.js", and "ReactJS" should all point to the same node.
-
-### Graph-Augmented RAG
-
-Regular RAG: `question → vector search → stuff into prompt → LLM generates`
-
-LianXiang RAG: `question → query understanding → 3-way parallel retrieval (graph + vector + full-text) → RRF fusion → reranking → context assembly → LLM generates`
-
-The graph traversal part is the key difference. When you ask about "React vs Vue state management", the system finds the actual graph paths: `React → USES → Redux`, `Vue → USES → Pinia`, then `Redux → CONTRASTS → Pinia`. That structural context makes the answer way more grounded than text similarity alone.
-
-### Multi-Agent Orchestration
-
-Complex questions don't go to a single LLM call. They get decomposed by a Planner agent, searched by parallel Searcher agents, reasoned about by a Reasoner agent, and validated by a Validator agent. Each agent has a different role, temperature setting, and model choice.
-
-There's also a debate mode — a Critic agent tries to poke holes in the reasoning, and a Reviser fixes them. Loops up to 3 times until the Critic is satisfied (or we hit the limit and just go with what we have).
+**3. Reason** — For complex questions, multiple agents collaborate. A Planner breaks the question into sub-tasks, Searcher agents run the retrieval, a Reasoner synthesizes the evidence, and a Validator checks for hallucinations. There's also a debate mode where a Critic agent tries to find flaws in the reasoning and a Reviser patches them — loops up to 3 times until the Critic gives up or gets convinced.
 
 ---
 
-## Tech stack
+## The graph extraction pipeline
 
-| Layer | Tech | Why |
-|-------|------|-----|
-| Frontend | Next.js 15 + React 19 | Server components, streaming SSR |
-| 3D Viz | Three.js + React Three Fiber | GPU instanced rendering for 10k+ nodes |
-| API | tRPC + Zod | End-to-end type safety, no codegen |
-| AI | Vercel AI SDK + LangChain | Streaming, tool use, structured output |
-| Graph DB | Neo4j | Native graph traversal, Cypher queries |
-| Vector DB | Qdrant | Fast ANN search, filtering support |
-| Relational DB | PostgreSQL | Metadata, user data, audit logs |
-| Task Queue | BullMQ + Redis | Async ingestion, retry logic |
+This is the part I spent the most time on. Getting good entity extraction from LLMs is harder than it looks.
 
----
-
-## Project structure
-
-```
-src/
-├── app/                    # Next.js App Router
-│   ├── layout.tsx          # Root layout
-│   └── globals.css         # Tailwind + theme vars
-├── server/
-│   ├── graph/
-│   │   └── builder.ts      # 3-stage entity extraction & graph construction
-│   ├── rag/
-│   │   └── pipeline.ts     # Graph-augmented RAG query pipeline
-│   ├── agents/
-│   │   └── orchestrator.ts # Multi-agent planning, search, reasoning, validation
-│   ├── ingestion/
-│   │   └── parser.ts       # Document parsing, chunking, embedding pipeline
-│   └── db/
-│       ├── neo4j.ts        # Neo4j client with batch operations
-│       └── qdrant.ts       # Qdrant vector DB client
-├── lib/
-│   └── llm/
-│       └── embeddings.ts   # Embedding service with caching & batch support
-└── types/
-    ├── graph.ts            # Knowledge graph types
-    ├── rag.ts              # RAG pipeline types
-    └── ingestion.ts        # Data ingestion types
+```typescript
+// Three passes, each with a different job
+const rawEntities = await recallExtraction(chunk);      // temperature 0.3, catch everything
+const refined = await precisionRefine(chunk, rawEntities); // temperature 0.1, filter noise
+const relations = await relationExtraction(chunk, refined); // temperature 0.2, build triples
 ```
 
+The recall pass deliberately over-extracts. You'd be surprised how often LLMs miss obvious entities if you ask them to "only extract important ones" — turns out "important" is subjective and the LLM's judgment isn't always aligned with what matters for your use case. So we cast a wide net first, then tighten.
+
+Entity disambiguation was tricky. "React", "React.js", "ReactJS", and sometimes just "React" in a different context (like "react to this event") all need different handling. The system does exact name matching first, then alias matching, then vector similarity on entity descriptions, and finally asks the LLM to verify ambiguous cases. Similarity threshold is set to 0.92 — anything below that gets treated as a new entity.
+
 ---
 
-## Getting started
+## The RAG pipeline
 
-### Prerequisites
+```
+User question
+    ↓
+Query Understanding (gpt-4o-mini, ~500 tokens)
+    ↓  extracts: entities, intent, query type, strategy
+    ↓
+┌───────────────┬───────────────┬───────────────┐
+│  Graph Search  │ Vector Search │ Full-text     │
+│  (Neo4j Cypher)│ (Qdrant ANN)  │ (PostgreSQL)  │
+└───────┬───────┴───────┬───────┴───────┬───────┘
+        └───────────────┼───────────────┘
+                        ↓
+              RRF Fusion (graph 1.5x boost)
+                        ↓
+              Context Assembly (token budget: 8000)
+                        ↓
+              Stream Generation (gpt-4o)
+```
 
-- Node.js >= 20
-- pnpm >= 9
-- Docker (for Neo4j, Qdrant, PostgreSQL, Redis)
+The graph search is what makes this different. When you ask "React vs Vue state management", the system doesn't just find text chunks that mention both — it actually traverses the graph: `React → USES → Redux`, `Vue → USES → Pinia`, then looks for `CONTRASTS` or `DEPENDS_ON` edges between those state management libraries. That structural context gets injected into the prompt alongside the raw text, and the LLM has a much better foundation to work from.
 
-### Quick start
+Token cost is real though. Each chunk extraction runs 3 LLM calls, and entity disambiguation adds more. For a 100-page document, initial ingestion runs about $15-25 in API costs. Queries are cheaper — $0.02-0.05 each. The multi-agent pipeline for complex questions adds another $0.05-0.10 per question. It's not cheap, but the quality difference is noticeable.
+
+---
+
+## Multi-agent system
+
+For simple factual questions ("what is React?"), a single RAG call works fine. But for complex ones ("compare the state management approaches of React and Vue, considering their ecosystem maturity and TypeScript support"), I wanted something more robust.
+
+The orchestrator decomposes the question, assigns sub-tasks to specialized agents, and manages the flow:
+
+- **Planner** (gpt-4o, temp 0.2) — Analyzes the question, decides strategy, creates sub-tasks
+- **Searcher** (gpt-4o-mini, temp 0.1) — Runs the 3-way retrieval
+- **Reasoner** (gpt-4o, temp 0.3) — Synthesizes evidence into a structured answer
+- **Validator** (gpt-4o, temp 0.1) — Checks factual accuracy, logical consistency, completeness
+- **Critic** (gpt-4o, temp 0.4) — Tries to find counter-arguments or gaps
+
+Each agent runs with different temperature settings — lower for tasks that need precision (validation), higher for tasks that benefit from creativity (reasoning). The debate loop between Critic and Reviser is probably overkill for most questions, but it's fun to watch and occasionally catches real issues.
+
+---
+
+## Tech stuff
+
+| Component | Choice | Notes |
+|-----------|--------|-------|
+| Framework | Next.js 15 | App Router, React Server Components, Turbopack |
+| Graph DB | Neo4j 5 | Cypher queries, APOC procedures, GDS for clustering |
+| Vector DB | Qdrant | Fast, good filtering, easy to self-host |
+| Relational DB | PostgreSQL 16 | Metadata, full-text search with zhparser |
+| Task queue | BullMQ | Async ingestion with retry and backoff |
+| AI | Vercel AI SDK + OpenAI | Streaming, structured output, tool use |
+| 3D Viz | Three.js + R3F | Instanced rendering for large graphs |
+| State | Zustand | Lightweight, no boilerplate |
+| API | tRPC | End-to-end types, no codegen step |
+
+---
+
+## Running it
 
 ```bash
 git clone https://github.com/baimao7214/lianxiang.git
 cd lianxiang
 pnpm install
 
-# Start the databases
+# Start Neo4j, Qdrant, PostgreSQL, Redis
 docker compose up -d
 
-# Set up environment
+# Copy and edit environment config
 cp .env.example .env.local
-# Edit .env.local with your OpenAI API key
+# Add your OPENAI_API_KEY
 
-# Run the dev server
+# Start dev server
 pnpm dev
 ```
 
-Open `http://localhost:3000`.
-
-### Ingest your first document
-
-```bash
-# From the CLI
-pnpm ingest --source ./my-docs --type directory
-
-# Or via the web UI (coming soon)
-```
+The `demo.html` file is a standalone interactive demo you can open directly in a browser — no build step needed. It shows the full UI with mock data: dashboard, graph explorer, chat interface, and agent trace visualization.
 
 ---
 
-## How the graph building works (simplified)
+## What's done
 
-```typescript
-// Every document goes through this pipeline
-const result = await ingestionPipeline.ingest(source, sourceType);
+- Document parsing and chunking (Markdown, web pages)
+- 3-stage entity extraction with disambiguation
+- Knowledge graph construction and querying
+- Graph-augmented RAG pipeline
+- Multi-agent orchestration with debate mode
+- Interactive graph visualization (Canvas prototype)
+- Full demo UI
 
-// Which internally does:
-// 1. Parse → Unified Document Model
-// 2. Chunk → HybridChunker (structural + sliding window)
-// 3. Embed → batch embedding via OpenAI
-// 4. For each chunk:
-//    a. Recall extraction (high temperature, catch everything)
-//    b. Precision refinement (low temperature, filter noise)
-//    c. Relation extraction (build triples)
-//    d. Entity disambiguation (vector similarity + LLM verification)
-//    e. Graph write (MERGE into Neo4j)
-```
+## What I'm working on
 
-The `GraphBuilder` class in `src/server/graph/builder.ts` handles the LLM extraction pipeline. The `IngestionPipeline` in `src/server/ingestion/parser.ts` orchestrates the full flow.
-
----
-
-## How queries work (simplified)
-
-```typescript
-const { answer, sources, queryPlan } = await ragPipeline.query("How does React handle state?");
-
-// Internally:
-// 1. QueryParser (gpt-4o-mini) → extracts entities, intent, strategy
-// 2. Three-way parallel retrieval:
-//    - Graph: Cypher queries for entity neighborhoods & paths
-//    - Vector: Qdrant semantic search
-//    - Full-text: PostgreSQL tsvector search
-// 3. RRF fusion with graph boost (1.5x weight for graph results)
-// 4. Context assembly → prioritized by token budget
-// 5. Stream generation via gpt-4o
-```
-
----
-
-## Token consumption
-
-Let's be real about costs. This system uses a lot of tokens by design:
-
-| Operation | Tokens per call | Frequency |
-|-----------|----------------|-----------|
-| Entity extraction (per chunk) | ~3,000 in + 1,500 out | Every document chunk |
-| Query understanding | ~500 in + 300 out | Every question |
-| Reasoning agent | ~2,000 in + 1,000 out | Complex questions |
-| Validation agent | ~1,000 in + 500 out | Complex questions |
-| Debate rounds | ~3,000 in + 1,500 out per round | When Critic isn't satisfied |
-
-For a 100-page document: roughly $15-25 in API costs for the initial ingestion. Running queries is cheaper — about $0.02-0.05 per question depending on complexity.
-
----
-
-## What's working
-
-- [x] Document parsing (Markdown, web pages)
-- [x] 3-stage entity extraction with disambiguation
-- [x] Knowledge graph construction in Neo4j
-- [x] Vector indexing in Qdrant
-- [x] Graph-augmented RAG pipeline
-- [x] Multi-agent orchestration (Planner → Searcher → Reasoner → Validator)
-- [x] Debate mode (Critic ↔ Reviser loop)
-- [x] Interactive 3D graph visualization (Canvas-based prototype)
-- [x] Demo UI with dashboard, chat, graph explorer, and agent trace views
-
-## What's next
-
-- [ ] PDF parsing with OCR support
-- [ ] Git repository ingestion (AST analysis)
-- [ ] Three.js GPU-instanced rendering (replacing Canvas prototype)
-- [ ] Incremental graph updates (detect what changed, only rebuild affected subgraph)
-- [ ] WebSocket real-time agent status streaming
-- [ ] User auth and multi-tenant knowledge bases
-- [ ] Performance benchmarks (current: ~3s first token, target: <2s)
-- [ ] Production deployment (Docker + Vercel)
-
----
-
-## Demo
-
-Open `demo.html` in your browser for a full interactive demo of the UI. It includes:
-
-- **Dashboard** with real-time graph preview and activity feed
-- **Knowledge Graph explorer** with interactive node selection and relationship display
-- **RAG Chat** with inline agent execution traces and source citations
-- **Data Sources** management with ingestion status tracking
-- **Agent System** overview showing all 8 agents and their collaboration timeline
-
-The demo uses mock data but demonstrates the actual UI/UX design that the real system produces.
+- PDF and DOCX parsing
+- Git repository ingestion (code understanding)
+- Upgrading the graph viz to Three.js with GPU instancing
+- Incremental graph updates (only re-process what changed)
+- Real-time agent status streaming via WebSocket
+- Production deployment setup
 
 ---
 
 ## License
 
-MIT
+MIT — do whatever you want with it.
