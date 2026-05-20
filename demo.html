@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LianXiang · 智能知识图谱引擎</title>
+<style>
+  :root {
+    --bg-primary: #0a0a0f;
+    --bg-secondary: #12121a;
+    --bg-tertiary: #1a1a28;
+    --bg-card: #16162266;
+    --bg-hover: #1e1e30;
+    --border: #2a2a40;
+    --border-light: #3a3a55;
+    --text-primary: #e8e8f0;
+    --text-secondary: #8888aa;
+    --text-muted: #555570;
+    --accent: #6366f1;
+    --accent-light: #818cf8;
+    --accent-glow: #6366f133;
+    --green: #22c55e;
+    --green-dim: #22c55e33;
+    --amber: #f59e0b;
+    --amber-dim: #f59e0b33;
+    --red: #ef4444;
+    --red-dim: #ef444433;
+    --cyan: #06b6d4;
+    --cyan-dim: #06b6d433;
+    --purple: #a855f7;
+    --purple-dim: #a855f733;
+    --blue: #3b82f6;
+    --pink: #ec4899;
+    --sidebar-w: 240px;
+    --header-h: 56px;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    overflow: hidden;
+    height: 100vh;
+  }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .app { display: flex; height: 100vh; }
+  .sidebar {
+    width: var(--sidebar-w);
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+  .sidebar-logo {
+    height: var(--header-h);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .sidebar-logo .logo-icon {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; color: #fff;
+  }
+  .sidebar-logo h1 { font-size: 15px; font-weight: 600; letter-spacing: -0.3px; }
+  .sidebar-logo .version {
+    font-size: 10px;
+    background: var(--accent-glow);
+    color: var(--accent-light);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+  .sidebar-nav { flex: 1; padding: 12px 10px; overflow-y: auto; }
+  .nav-section { margin-bottom: 20px; }
+  .nav-section-title {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    padding: 0 10px;
+    margin-bottom: 6px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-secondary);
+    transition: all 0.15s;
+    gap: 10px;
+    user-select: none;
+  }
+  .nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .nav-item.active { background: var(--accent-glow); color: var(--accent-light); }
+  .nav-item .nav-icon { width: 18px; text-align: center; font-size: 14px; opacity: 0.7; }
+  .nav-item.active .nav-icon { opacity: 1; }
+  .nav-item .badge {
+    margin-left: auto;
+    font-size: 10px;
+    background: var(--bg-tertiary);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--text-muted);
+  }
+  .sidebar-footer {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .sidebar-footer .avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--cyan), var(--blue));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: #fff;
+  }
+  .sidebar-footer .user-info { font-size: 12px; }
+  .sidebar-footer .user-name { font-weight: 500; }
+  .sidebar-footer .user-role { color: var(--text-muted); font-size: 11px; }
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .main-header {
+    height: var(--header-h);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+  .main-header h2 { font-size: 15px; font-weight: 600; }
+  .main-header .breadcrumb { font-size: 12px; color: var(--text-muted); }
+  .main-header .header-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .header-actions .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse-green 2s infinite;
+  }
+  @keyframes pulse-green { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .header-actions .status-text { font-size: 11px; color: var(--green); }
+  .main-content { flex: 1; overflow: auto; padding: 24px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    backdrop-filter: blur(10px);
+    transition: border-color 0.2s;
+  }
+  .stat-card:hover { border-color: var(--border-light); }
+  .stat-card .stat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .stat-card .stat-label { font-size: 12px; color: var(--text-secondary); }
+  .stat-card .stat-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+  .stat-card .stat-value { font-size: 28px; font-weight: 700; letter-spacing: -1px; margin-bottom: 4px; }
+  .stat-card .stat-change { font-size: 11px; display: flex; align-items: center; gap: 4px; }
+  .dashboard-grid { display: grid; grid-template-columns: 1fr 380px; gap: 20px; }
+  .panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+  }
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+  }
+  .panel-header h3 { font-size: 13px; font-weight: 600; }
+  .panel-header .panel-badge { font-size: 10px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
+  .panel-body { padding: 16px 20px; }
+  #graph-preview-canvas { width: 100%; height: 420px; display: block; border-radius: 0 0 var(--radius-lg) var(--radius-lg); cursor: grab; }
+  #graph-preview-canvas:active { cursor: grabbing; }
+  .activity-list { display: flex; flex-direction: column; }
+  .activity-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .activity-item:last-child { border-bottom: none; }
+  .activity-item .act-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; margin-top: 2px; }
+  .activity-item .act-content { flex: 1; min-width: 0; }
+  .activity-item .act-title { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+  .activity-item .act-desc { font-size: 12px; color: var(--text-secondary); }
+  .activity-item .act-time { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .chat-layout { display: grid; grid-template-columns: 1fr 360px; gap: 20px; height: calc(100vh - var(--header-h) - 48px); }
+  .chat-container { display: flex; flex-direction: column; height: 100%; }
+  .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .chat-msg { max-width: 85%; animation: fadeInUp 0.3s ease; }
+  @keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .chat-msg.user { align-self: flex-end; }
+  .chat-msg.assistant { align-self: flex-start; }
+  .chat-msg .msg-bubble { padding: 12px 16px; border-radius: var(--radius-lg); font-size: 13px; line-height: 1.6; }
+  .chat-msg.user .msg-bubble { background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .chat-msg.assistant .msg-bubble { background: var(--bg-tertiary); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .chat-msg .msg-meta { font-size: 11px; color: var(--text-muted); margin-top: 6px; padding: 0 4px; }
+  .chat-msg.user .msg-meta { text-align: right; }
+  .msg-citation { display: inline-block; font-size: 10px; background: var(--accent-glow); color: var(--accent-light); padding: 1px 5px; border-radius: 3px; margin: 0 1px; cursor: pointer; }
+  .msg-code { background: #0d0d15; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; margin: 8px 0; overflow-x: auto; color: #c4c4e0; }
+  .agent-trace-inline { background: #0d0d15; border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin: 8px 0; font-size: 12px; }
+  .agent-trace-inline .trace-step { display: flex; align-items: center; gap: 8px; padding: 4px 0; color: var(--text-secondary); }
+  .agent-trace-inline .trace-step .step-icon { font-size: 11px; }
+  .agent-trace-inline .trace-step.done .step-icon { color: var(--green); }
+  .chat-input-area { padding: 16px 20px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+  .chat-input { flex: 1; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; color: var(--text-primary); font-size: 13px; outline: none; font-family: inherit; resize: none; }
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-input::placeholder { color: var(--text-muted); }
+  .chat-send-btn { background: var(--accent); color: #fff; border: none; border-radius: var(--radius); padding: 0 16px; cursor: pointer; font-size: 13px; font-weight: 500; transition: background 0.15s; display: flex; align-items: center; gap: 6px; }
+  .chat-send-btn:hover { background: var(--accent-light); }
+  .sources-panel .source-item { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; background: var(--bg-tertiary); transition: border-color 0.15s; cursor: pointer; }
+  .sources-panel .source-item:hover { border-color: var(--accent); }
+  .sources-panel .source-item .src-num { font-size: 10px; background: var(--accent-glow); color: var(--accent-light); padding: 1px 5px; border-radius: 3px; font-weight: 600; margin-right: 6px; }
+  .sources-panel .source-item .src-title { font-size: 12px; font-weight: 500; margin-bottom: 4px; }
+  .sources-panel .source-item .src-excerpt { font-size: 11px; color: var(--text-secondary); line-height: 1.5; }
+  .sources-panel .source-item .src-meta { font-size: 10px; color: var(--text-muted); margin-top: 6px; display: flex; gap: 8px; }
+  .graph-full-layout { height: calc(100vh - var(--header-h) - 48px); display: grid; grid-template-columns: 1fr 320px; gap: 20px; }
+  .graph-canvas-wrap { position: relative; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--border); }
+  #graph-full-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  #graph-full-canvas:active { cursor: grabbing; }
+  .graph-overlay-stats { position: absolute; bottom: 16px; left: 16px; display: flex; gap: 8px; }
+  .graph-overlay-stats .gstat { background: rgba(10,10,15,0.85); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 11px; color: var(--text-secondary); }
+  .graph-overlay-stats .gstat strong { color: var(--text-primary); margin-right: 4px; }
+  .graph-legend { position: absolute; top: 16px; left: 16px; background: rgba(10,10,15,0.85); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  .graph-legend .legend-title { font-size: 11px; font-weight: 600; margin-bottom: 8px; color: var(--text-secondary); }
+  .graph-legend .legend-item { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 11px; color: var(--text-secondary); }
+  .graph-legend .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .node-detail-panel { overflow-y: auto; }
+  .node-detail-panel .nd-header { padding: 20px; border-bottom: 1px solid var(--border); }
+  .node-detail-panel .nd-header .nd-name { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  .node-detail-panel .nd-header .nd-type { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
+  .node-detail-panel .nd-header .nd-desc { font-size: 12px; color: var(--text-secondary); margin-top: 10px; line-height: 1.6; }
+  .nd-section { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .nd-section h4 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 10px; }
+  .nd-relation { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-size: 12px; border-bottom: 1px solid var(--border); }
+  .nd-relation:last-child { border-bottom: none; }
+  .nd-relation .rel-type { font-size: 10px; padding: 2px 6px; border-radius: 3px; background: var(--bg-tertiary); color: var(--text-muted); font-weight: 500; flex-shrink: 0; }
+  .nd-relation .rel-target { color: var(--accent-light); cursor: pointer; }
+  .sources-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+  .source-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; cursor: pointer; transition: all 0.2s; }
+  .source-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .source-card .sc-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 14px; }
+  .source-card .sc-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .source-card .sc-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 12px; }
+  .source-card .sc-stat { font-size: 11px; color: var(--text-muted); }
+  .doc-table { width: 100%; border-collapse: collapse; }
+  .doc-table th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .doc-table td { padding: 12px 16px; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .doc-table tr:hover { background: var(--bg-hover); }
+  .doc-table .doc-name { display: flex; align-items: center; gap: 10px; }
+  .doc-table .doc-icon { font-size: 16px; opacity: 0.6; }
+  .status-badge { font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
+  .status-badge.completed { background: var(--green-dim); color: var(--green); }
+  .status-badge.processing { background: var(--amber-dim); color: var(--amber); }
+  .status-badge.pending { background: var(--bg-tertiary); color: var(--text-muted); }
+  .agent-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .agent-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; text-align: center; transition: border-color 0.2s; }
+  .agent-card:hover { border-color: var(--border-light); }
+  .agent-card .ac-avatar { width: 48px; height: 48px; border-radius: 14px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .agent-card .ac-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .agent-card .ac-role { font-size: 11px; color: var(--text-secondary); margin-bottom: 12px; }
+  .agent-card .ac-status { font-size: 11px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .agent-card .ac-status .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .trace-timeline { padding: 0 20px; }
+  .trace-node { display: flex; gap: 16px; padding: 16px 0; position: relative; }
+  .trace-node::before { content: ''; position: absolute; left: 17px; top: 40px; bottom: 0; width: 2px; background: var(--border); }
+  .trace-node:last-child::before { display: none; }
+  .trace-node .tn-dot { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; z-index: 1; }
+  .trace-node .tn-content { flex: 1; }
+  .trace-node .tn-title { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+  .trace-node .tn-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+  .trace-node .tn-meta { font-size: 11px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 12px; }
+  .trace-node .tn-token { font-family: monospace; background: var(--bg-tertiary); padding: 1px 5px; border-radius: 3px; }
+  .btn { padding: 8px 14px; border-radius: var(--radius); font-size: 12px; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text-primary); transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { background: var(--bg-hover); border-color: var(--border-light); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-light); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">L</div>
+      <h1>LianXiang</h1>
+      <span class="version">v0.3.2</span>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-title">概览</div>
+        <div class="nav-item active" data-page="dashboard"><span class="nav-icon">&#9632;</span> 仪表盘</div>
+        <div class="nav-item" data-page="graph"><span class="nav-icon">&#9674;</span> 知识图谱 <span class="badge">2.4K</span></div>
+        <div class="nav-item" data-page="chat"><span class="nav-icon">&#9993;</span> 智能问答</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">数据</div>
+        <div class="nav-item" data-page="sources"><span class="nav-icon">&#9776;</span> 数据源 <span class="badge">12</span></div>
+        <div class="nav-item" data-page="agents"><span class="nav-icon">&#9881;</span> Agent 系统</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">系统</div>
+        <div class="nav-item" data-page="settings"><span class="nav-icon">&#9830;</span> 设置</div>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="avatar">LX</div>
+      <div class="user-info"><div class="user-name">LianXiang Dev</div><div class="user-role">Admin</div></div>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="main-header">
+      <h2 id="page-title">仪表盘</h2>
+      <span class="breadcrumb" id="page-breadcrumb">概览 / 仪表盘</span>
+      <div class="header-actions">
+        <div class="status-dot"></div>
+        <span class="status-text">Graph Engine Running</span>
+        <button class="btn" style="margin-left:8px">&#8635; 刷新</button>
+      </div>
+    </header>
+    <div class="main-content">
+      <div class="page active" id="page-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-header"><span class="stat-label">实体总数</span><div class="stat-icon" style="background:var(--cyan-dim);color:var(--cyan)">&#9674;</div></div><div class="stat-value" style="color:var(--cyan)">2,847</div><div class="stat-change" style="color:var(--green)">&#9650; +156 本周</div></div>
+          <div class="stat-card"><div class="stat-header"><span class="stat-label">关系总数</span><div class="stat-icon" style="background:var(--purple-dim);color:var(--purple)">&#8596;</div></div><div class="stat-value" style="color:var(--purple)">8,234</div><div class="stat-change" style="color:var(--green)">&#9650; +412 本周</div></div>
+          <div class="stat-card"><div class="stat-header"><span class="stat-label">文档数量</span><div class="stat-icon" style="background:var(--green-dim);color:var(--green)">&#9783;</div></div><div class="stat-value" style="color:var(--green)">156</div><div class="stat-change" style="color:var(--green)">&#9650; +8 本周</div></div>
+          <div class="stat-card"><div class="stat-header"><span class="stat-label">查询次数</span><div class="stat-icon" style="background:var(--amber-dim);color:var(--amber)">&#9889;</div></div><div class="stat-value" style="color:var(--amber)">12.4K</div><div class="stat-change" style="color:var(--green)">&#9650; +2.1K 本周</div></div>
+        </div>
+        <div class="dashboard-grid">
+          <div class="panel"><div class="panel-header"><h3>知识图谱预览</h3><span class="panel-badge" style="background:var(--green-dim);color:var(--green)">Live</span></div><canvas id="graph-preview-canvas"></canvas></div>
+          <div class="panel"><div class="panel-header"><h3>最近活动</h3><span class="panel-badge" style="background:var(--bg-tertiary);color:var(--text-muted)">今天</span></div><div class="panel-body"><div class="activity-list">
+            <div class="activity-item"><div class="act-icon" style="background:var(--green-dim);color:var(--green)">&#9993;</div><div class="act-content"><div class="act-title">文档摄取完成</div><div class="act-desc">Next.js 官方文档 · 提取 87 个实体、234 个关系</div></div><span class="act-time">3 分钟前</span></div>
+            <div class="activity-item"><div class="act-icon" style="background:var(--cyan-dim);color:var(--cyan)">&#9674;</div><div class="act-content"><div class="act-title">实体融合</div><div class="act-desc">React Server Components 与 RSC 合并成功</div></div><span class="act-time">15 分钟前</span></div>
+            <div class="activity-item"><div class="act-icon" style="background:var(--purple-dim);color:var(--purple)">&#9889;</div><div class="act-content"><div class="act-title">Agent 推理完成</div><div class="act-desc">Planner → Searcher → Reasoner 协作回答</div></div><span class="act-time">28 分钟前</span></div>
+            <div class="activity-item"><div class="act-icon" style="background:var(--amber-dim);color:var(--amber)">&#9776;</div><div class="act-content"><div class="act-title">新增数据源</div><div class="act-desc">导入 React 官方文档 (142 页)</div></div><span class="act-time">1 小时前</span></div>
+            <div class="activity-item"><div class="act-icon" style="background:var(--green-dim);color:var(--green)">&#9993;</div><div class="act-content"><div class="act-title">文档摄取完成</div><div class="act-desc">TypeScript Handbook · 提取 63 个实体、189 个关系</div></div><span class="act-time">2 小时前</span></div>
+          </div></div></div>
+        </div>
+      </div>
+      <div class="page" id="page-graph">
+        <div class="graph-full-layout">
+          <div class="graph-canvas-wrap">
+            <canvas id="graph-full-canvas"></canvas>
+            <div class="graph-legend"><div class="legend-title">实体类型</div><div class="legend-item"><div class="legend-dot" style="background:#06b6d4"></div> Technology</div><div class="legend-item"><div class="legend-dot" style="background:#a855f7"></div> Concept</div><div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div> CodeModule</div><div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div> APIEndpoint</div><div class="legend-item"><div class="legend-dot" style="background:#ec4899"></div> Framework</div><div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div> Person</div></div>
+            <div class="graph-overlay-stats"><div class="gstat"><strong>2,847</strong> 节点</div><div class="gstat"><strong>8,234</strong> 边</div><div class="gstat"><strong>60</strong> FPS</div></div>
+          </div>
+          <div class="panel node-detail-panel">
+            <div class="nd-header"><div class="nd-name">React</div><span class="nd-type" style="background:var(--cyan-dim);color:var(--cyan)">Technology</span><div class="nd-desc">用于构建用户界面的 JavaScript 库，由 Meta 维护。采用组件化架构和虚拟 DOM 技术。</div></div>
+            <div class="nd-section"><h4>属性</h4><div style="font-size:12px;color:var(--text-secondary);line-height:2"><div><span style="color:var(--text-muted)">别名:</span> React.js, ReactJS</div><div><span style="color:var(--text-muted)">来源:</span> 6 篇文档</div><div><span style="color:var(--text-muted)">置信度:</span> <span style="color:var(--green)">0.97</span></div></div></div>
+            <div class="nd-section"><h4>关系 (18)</h4>
+              <div class="nd-relation"><span class="rel-type">USES</span><span>→</span><span class="rel-target">Virtual DOM</span></div>
+              <div class="nd-relation"><span class="rel-type">IMPLEMENTS</span><span>→</span><span class="rel-target">JSX</span></div>
+              <div class="nd-relation"><span class="rel-type">PART_OF</span><span>→</span><span class="rel-target">Meta Frontend Stack</span></div>
+              <div class="nd-relation"><span class="rel-type">DEPENDS_ON</span><span>→</span><span class="rel-target">JavaScript</span></div>
+              <div class="nd-relation"><span class="rel-type">CONTRASTS</span><span>→</span><span class="rel-target">Vue.js</span></div>
+              <div class="nd-relation"><span class="rel-type">EXTENDS</span><span>→</span><span class="rel-target">React Native</span></div>
+            </div>
+            <div class="nd-section"><h4>来源文档</h4><div style="font-size:12px;color:var(--text-secondary);line-height:2.2"><div>&#128196; React Official Documentation</div><div>&#128196; Frontend Framework Comparison 2026</div></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="page" id="page-chat">
+        <div class="chat-layout">
+          <div class="panel chat-container">
+            <div class="chat-messages">
+              <div class="chat-msg user"><div class="msg-bubble">React 和 Vue 在状态管理方面有什么区别？各自的生态有什么优劣？</div><div class="msg-meta">14:32</div></div>
+              <div class="chat-msg assistant"><div class="msg-bubble">
+                <div class="agent-trace-inline"><div style="font-size:11px;font-weight:600;margin-bottom:8px;color:var(--text-secondary)">&#9881; Agent 执行轨迹</div>
+                <div class="trace-step done"><span class="step-icon">&#10003;</span> Planner Agent — 分解为比较查询，分配 3 路检索 <span class="step-time">1.2s</span></div>
+                <div class="trace-step done"><span class="step-icon">&#10003;</span> Searcher Agent — 图谱路径: React→State Mgmt <span class="step-time">0.8s</span></div>
+                <div class="trace-step done"><span class="step-icon">&#10003;</span> Searcher Agent — 向量检索: 状态管理对比文档 (5 hits) <span class="step-time">0.6s</span></div>
+                <div class="trace-step done"><span class="step-icon">&#10003;</span> Reasoner Agent — 综合图谱关系+文本证据 <span class="step-time">2.1s</span></div>
+                <div class="trace-step done"><span class="step-icon">&#10003;</span> Validator Agent — 通过验证 (confidence: 0.94) <span class="step-time">0.9s</span></div></div>
+                <strong>状态管理核心区别</strong><br><br>
+                <strong>React</strong> 的状态管理是<strong>分散式</strong>的：<br>
+                &#8226; <strong>Redux</strong> — 经典集中式 store<span class="msg-citation">[1]</span><br>
+                &#8226; <strong>Zustand</strong> — 轻量级，无 Provider<span class="msg-citation">[2]</span><br>
+                &#8226; <strong>Jotai</strong> — 原子化状态<span class="msg-citation">[3]</span><br><br>
+                <strong>Vue</strong> 的状态管理是<strong>统一式</strong>的：<br>
+                &#8226; <strong>Pinia</strong> (官方推荐) — TypeScript 友好<span class="msg-citation">[4]</span><br>
+                &#8226; <strong>Vuex</strong> — 旧方案，仍受支持<span class="msg-citation">[5]</span><br><br>
+                React 生态更丰富但碎片化；Vue 更统一但选择较少。<span class="msg-citation">[6]</span>
+              </div><div class="msg-meta"><span style="color:var(--green)">&#10003; 6 来源</span> · <span>Token: 2,847 + 1,203</span> · <span>5.6s</span></div></div>
+              <div class="chat-msg user"><div class="msg-bubble">如果我要从 Redux 迁移到 Zustand，具体步骤是什么？</div><div class="msg-meta">14:33</div></div>
+              <div class="chat-msg assistant"><div class="msg-bubble">
+                <div class="agent-trace-inline"><div style="font-size:11px;font-weight:600;margin-bottom:8px;color:var(--text-secondary)">&#9881; Agent 执行轨迹</div>
+                <div class="trace-step done"><span class="step-icon">&#10003;</span> Planner — 程序性查询，Searcher + Coder <span class="step-time">0.9s</span></div>
+                <div class="trace-step done"><span class="step-icon">&#10003;</span> Searcher — 图谱: Redux→MIGRATES_TO→Zustand <span class="step-time">0.7s</span></div>
+                <div class="trace-step done"><span class="step-icon">&#10003;</span> Coder Agent — 分析代码模式差异 <span class="step-time">1.8s</span></div>
+                <div class="trace-step done"><span class="step-icon">&#10003;</span> Reasoner — 生成迁移步骤 <span class="step-time">2.3s</span></div></div>
+                <strong>Redux → Zustand 迁移指南</strong><br><br>
+                <strong>步骤 1：</strong>安装 <code>pnpm add zustand</code><br>
+                <strong>步骤 2：</strong>将 createSlice 转换为 create 函数<span class="msg-citation">[2]</span><br>
+                <strong>步骤 3：</strong>替换 useSelector/useDispatch 为 Zustand hook<br><br>
+                &#9888; <strong>常见坑：</strong>AsyncThunk 手动替换、DevTools 需配置、SSR 用 zustand/context<span class="msg-citation">[6]</span>
+              </div><div class="msg-meta"><span style="color:var(--green)">&#10003; 4 来源</span> · <span>Token: 3,156 + 1,847</span> · <span>6.2s</span></div></div>
+            </div>
+            <div class="chat-input-area"><input class="chat-input" placeholder="输入问题，基于知识图谱智能问答..." /><button class="chat-send-btn">&#9654; 发送</button></div>
+          </div>
+          <div class="panel sources-panel" style="overflow-y:auto"><div class="panel-header"><h3>引用来源</h3><span class="panel-badge" style="background:var(--accent-glow);color:var(--accent-light)">6 篇</span></div><div class="panel-body">
+            <div class="source-item"><div class="src-title"><span class="src-num">[1]</span> React Docs - State Management</div><div class="src-excerpt">React 推荐将状态保持在需要它的组件中...</div><div class="src-meta"><span>&#128196; React Docs</span><span>&#9674; 0.94</span></div></div>
+            <div class="source-item"><div class="src-title"><span class="src-num">[2]</span> Zustand Documentation</div><div class="src-excerpt">Zustand 是轻量级状态管理方案...</div><div class="src-meta"><span>&#128196; Zustand Docs</span><span>&#9674; 0.92</span></div></div>
+            <div class="source-item"><div class="src-title"><span class="src-num">[3]</span> Jotai vs Zustand</div><div class="src-excerpt">Jotai 采用原子化状态模型...</div><div class="src-meta"><span>&#128196; Dev Blog</span><span>&#9674; 0.88</span></div></div>
+            <div class="source-item"><div class="src-title"><span class="src-num">[4]</span> Vue 3 Pinia 文档</div><div class="src-excerpt">Pinia 是 Vue 官方状态管理库...</div><div class="src-meta"><span>&#128196; Pinia Docs</span><span>&#9674; 0.91</span></div></div>
+            <div class="source-item"><div class="src-title"><span class="src-num">[5]</span> Vuex to Pinia Migration</div><div class="src-excerpt">从 Vuex 迁移到 Pinia 的核心差异...</div><div class="src-meta"><span>&#128196; Vue Docs</span><span>&#9674; 0.85</span></div></div>
+            <div class="source-item"><div class="src-title"><span class="src-num">[6]</span> State of JS 2026</div><div class="src-excerpt">Zustand 使用率首次超越 Redux...</div><div class="src-meta"><span>&#128196; State of JS</span><span>&#9674; 0.87</span></div></div>
+          </div></div>
+        </div>
+      </div>
+      <div class="page" id="page-sources">
+        <div class="sources-grid">
+          <div class="source-card"><div class="sc-icon" style="background:var(--cyan-dim);color:var(--cyan)">&#128196;</div><div class="sc-name">文档导入</div><div class="sc-desc">支持 PDF、Markdown、DOCX 等格式</div><div class="sc-stat">已导入 89 篇</div></div>
+          <div class="source-card"><div class="sc-icon" style="background:var(--purple-dim);color:var(--purple)">&#127760;</div><div class="sc-name">网页爬取</div><div class="sc-desc">URL 自动爬取，支持增量更新</div><div class="sc-stat">已爬取 34 站点</div></div>
+          <div class="source-card"><div class="sc-icon" style="background:var(--green-dim);color:var(--green)">&#128187;</div><div class="sc-name">Git 仓库</div><div class="sc-desc">AST 分析提取代码关系</div><div class="sc-stat">已导入 5 个仓库</div></div>
+        </div>
+        <div class="panel"><div class="panel-header"><h3>文档列表</h3><button class="btn btn-primary">+ 导入文档</button></div>
+          <table class="doc-table"><thead><tr><th>文档名称</th><th>类型</th><th>实体</th><th>关系</th><th>状态</th><th>更新时间</th></tr></thead><tbody>
+            <tr><td><div class="doc-name"><span class="doc-icon">&#128196;</span> React Official Docs</div></td><td style="color:var(--text-secondary)">网页</td><td><strong>342</strong></td><td><strong>1,247</strong></td><td><span class="status-badge completed">&#10003; 已完成</span></td><td style="color:var(--text-muted)">2h ago</td></tr>
+            <tr><td><div class="doc-name"><span class="doc-icon">&#128196;</span> Next.js Documentation</div></td><td style="color:var(--text-secondary)">网页</td><td><strong>287</strong></td><td><strong>986</strong></td><td><span class="status-badge completed">&#10003; 已完成</span></td><td style="color:var(--text-muted)">3h ago</td></tr>
+            <tr><td><div class="doc-name"><span class="doc-icon">&#128196;</span> TypeScript Handbook</div></td><td style="color:var(--text-secondary)">网页</td><td><strong>198</strong></td><td><strong>654</strong></td><td><span class="status-badge completed">&#10003; 已完成</span></td><td style="color:var(--text-muted)">5h ago</td></tr>
+            <tr><td><div class="doc-name"><span class="doc-icon">&#128196;</span> Vue 3 官方文档</div></td><td style="color:var(--text-secondary)">网页</td><td><strong>256</strong></td><td><strong>823</strong></td><td><span class="status-badge processing">&#9203; 处理中</span></td><td style="color:var(--text-muted)">进行中</td></tr>
+            <tr><td><div class="doc-name"><span class="doc-icon">&#128187;</span> lianxiang (Git)</div></td><td style="color:var(--text-secondary)">代码</td><td><strong>134</strong></td><td><strong>467</strong></td><td><span class="status-badge completed">&#10003; 已完成</span></td><td style="color:var(--text-muted)">1d ago</td></tr>
+            <tr><td><div class="doc-name"><span class="doc-icon">&#128196;</span> 待导入 - Three.js</div></td><td style="color:var(--text-secondary)">网页</td><td><span style="color:var(--text-muted)">-</span></td><td><span style="color:var(--text-muted)">-</span></td><td><span class="status-badge pending">&#9675; 待处理</span></td><td style="color:var(--text-muted)">-</td></tr>
+          </tbody></table>
+        </div>
+      </div>
+      <div class="page" id="page-agents">
+        <div class="agent-grid">
+          <div class="agent-card"><div class="ac-avatar" style="background:var(--accent-glow);color:var(--accent-light)">&#9889;</div><div class="ac-name">Planner</div><div class="ac-role">任务规划与调度</div><div class="ac-status"><div class="dot" style="background:var(--green)"></div> <span style="color:var(--green)">Idle</span></div></div>
+          <div class="agent-card"><div class="ac-avatar" style="background:var(--cyan-dim);color:var(--cyan)">&#128270;</div><div class="ac-name">Searcher</div><div class="ac-role">多路信息检索</div><div class="ac-status"><div class="dot" style="background:var(--green)"></div> <span style="color:var(--green)">Idle</span></div></div>
+          <div class="agent-card"><div class="ac-avatar" style="background:var(--purple-dim);color:var(--purple)">&#129504;</div><div class="ac-name">Reasoner</div><div class="ac-role">逻辑推理与综合</div><div class="ac-status"><div class="dot" style="background:var(--green)"></div> <span style="color:var(--green)">Idle</span></div></div>
+          <div class="agent-card"><div class="ac-avatar" style="background:var(--green-dim);color:var(--green)">&#9989;</div><div class="ac-name">Validator</div><div class="ac-role">结果质量验证</div><div class="ac-status"><div class="dot" style="background:var(--green)"></div> <span style="color:var(--green)">Idle</span></div></div>
+          <div class="agent-card"><div class="ac-avatar" style="background:var(--amber-dim);color:var(--amber)">&#128221;</div><div class="ac-name">Extractor</div><div class="ac-role">知识实体抽取</div><div class="ac-status"><div class="dot" style="background:var(--amber);animation:pulse-green 2s infinite"></div> <span style="color:var(--amber)">Running</span></div></div>
+          <div class="agent-card"><div class="ac-avatar" style="background:var(--red-dim);color:var(--red)">&#128172;</div><div class="ac-name">Critic</div><div class="ac-role">批判性验证</div><div class="ac-status"><div class="dot" style="background:var(--green)"></div> <span style="color:var(--green)">Idle</span></div></div>
+          <div class="agent-card"><div class="ac-avatar" style="background:var(--cyan-dim);color:var(--cyan)">&#128196;</div><div class="ac-name">Summarizer</div><div class="ac-role">答案生成</div><div class="ac-status"><div class="dot" style="background:var(--green)"></div> <span style="color:var(--green)">Idle</span></div></div>
+          <div class="agent-card"><div class="ac-avatar" style="background:var(--bg-tertiary);color:var(--text-secondary)">&#128736;</div><div class="ac-name">Fusion</div><div class="ac-role">实体消歧与融合</div><div class="ac-status"><div class="dot" style="background:var(--green)"></div> <span style="color:var(--green)">Idle</span></div></div>
+        </div>
+        <div class="panel"><div class="panel-header"><h3>Agent 协作轨迹</h3><span class="panel-badge" style="background:var(--accent-glow);color:var(--accent-light)">Query #4,827</span></div>
+          <div class="trace-timeline">
+            <div class="trace-node"><div class="tn-dot" style="background:var(--accent-glow);color:var(--accent-light)">&#9889;</div><div class="tn-content"><div class="tn-title">Planner — 任务分解</div><div class="tn-desc">识别为比较查询，3 个并行子任务</div><div class="tn-meta"><span>&#9201; <span class="tn-token">1.2s</span></span><span>&#9889; <span class="tn-token">847 tokens</span></span></div></div></div>
+            <div class="trace-node"><div class="tn-dot" style="background:var(--cyan-dim);color:var(--cyan)">&#128270;</div><div class="tn-content"><div class="tn-title">Searcher — 三路并行检索</div><div class="tn-desc">图谱 12 路径 + 向量 5 hits + 全文 8 结果</div><div class="tn-meta"><span>&#9201; <span class="tn-token">1.4s</span></span><span>&#9889; <span class="tn-token">1,204 tokens</span></span></div></div></div>
+            <div class="trace-node"><div class="tn-dot" style="background:var(--purple-dim);color:var(--purple)">&#129504;</div><div class="tn-content"><div class="tn-title">Reasoner — 综合推理</div><div class="tn-desc">RRF 融合 + 对比推理</div><div class="tn-meta"><span>&#9201; <span class="tn-token">2.1s</span></span><span>&#9889; <span class="tn-token">2,340 tokens</span></span></div></div></div>
+            <div class="trace-node"><div class="tn-dot" style="background:var(--green-dim);color:var(--green)">&#9989;</div><div class="tn-content"><div class="tn-title">Validator — 质量验证</div><div class="tn-desc">四维验证通过 · 置信度 0.94</div><div class="tn-meta"><span>&#9201; <span class="tn-token">0.9s</span></span><span>&#9889; <span class="tn-token">956 tokens</span></span></div></div></div>
+          </div>
+          <div style="padding:16px 20px;border-top:1px solid var(--border);display:flex;gap:20px;font-size:12px;color:var(--text-secondary)"><span>总耗时: <strong style="color:var(--text-primary)">7.9s</strong></span><span>总 Token: <strong style="color:var(--text-primary)">6,550</strong></span><span>Agent: <strong style="color:var(--text-primary)">5</strong></span></div>
+        </div>
+      </div>
+      <div class="page" id="page-settings">
+        <div class="panel" style="max-width:640px"><div class="panel-header"><h3>系统设置</h3></div><div class="panel-body" style="padding:24px">
+          <div style="margin-bottom:20px"><div style="font-size:12px;font-weight:600;margin-bottom:8px">LLM 配置</div><div style="display:grid;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-tertiary);border-radius:6px;border:1px solid var(--border)"><span style="font-size:12px">主模型</span><span style="font-size:12px;color:var(--accent-light);font-family:monospace">gpt-4o</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-tertiary);border-radius:6px;border:1px solid var(--border)"><span style="font-size:12px">轻量模型</span><span style="font-size:12px;color:var(--accent-light);font-family:monospace">gpt-4o-mini</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-tertiary);border-radius:6px;border:1px solid var(--border)"><span style="font-size:12px">嵌入模型</span><span style="font-size:12px;color:var(--accent-light);font-family:monospace">text-embedding-3-small</span></div>
+          </div></div>
+          <div><div style="font-size:12px;font-weight:600;margin-bottom:8px">基础设施状态</div><div style="display:grid;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-tertiary);border-radius:6px;border:1px solid var(--border)"><span style="font-size:12px">Neo4j</span><span style="font-size:11px;color:var(--green)">&#10003; Connected (v5.18)</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-tertiary);border-radius:6px;border:1px solid var(--border)"><span style="font-size:12px">Qdrant</span><span style="font-size:11px;color:var(--green)">&#10003; Connected (v1.9)</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-tertiary);border-radius:6px;border:1px solid var(--border)"><span style="font-size:12px">PostgreSQL</span><span style="font-size:11px;color:var(--green)">&#10003; Connected (v16.2)</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-tertiary);border-radius:6px;border:1px solid var(--border)"><span style="font-size:12px">Redis</span><span style="font-size:11px;color:var(--green)">&#10003; Connected (v7.2)</span></div>
+          </div></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.nav-item[data-page]').forEach(item => {
+  item.addEventListener('click', () => {
+    const page = item.dataset.page;
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    item.classList.add('active');
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    const el = document.getElementById('page-' + page);
+    if (el) el.classList.add('active');
+    const titles = {dashboard:'仪表盘',graph:'知识图谱',chat:'智能问答',sources:'数据源',agents:'Agent 系统',settings:'设置'};
+    const breadcrumbs = {dashboard:'概览 / 仪表盘',graph:'知识图谱 / 全局视图',chat:'知识图谱 / 智能问答',sources:'数据 / 数据源管理',agents:'系统 / Agent 编排',settings:'系统 / 设置'};
+    document.getElementById('page-title').textContent = titles[page] || page;
+    document.getElementById('page-breadcrumb').textContent = breadcrumbs[page] || '';
+    if (page === 'graph' && !window._graphFullInit) { initGraph('graph-full-canvas', true); window._graphFullInit = true; }
+  });
+});
+function initGraph(canvasId, isFull) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr;
+  canvas.height = (isFull ? rect.height : 420) * dpr;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = (isFull ? rect.height : 420) + 'px';
+  ctx.scale(dpr, dpr);
+  const W = rect.width, H = isFull ? rect.height : 420;
+  const types = [{name:'Technology',color:'#06b6d4'},{name:'Concept',color:'#a855f7'},{name:'CodeModule',color:'#22c55e'},{name:'APIEndpoint',color:'#f59e0b'},{name:'Framework',color:'#ec4899'},{name:'Person',color:'#3b82f6'}];
+  const nodeCount = isFull ? 120 : 60;
+  const nodes = [];
+  const names = ['React','Vue.js','Angular','Next.js','Nuxt','Svelte','SolidJS','Qwik','TypeScript','JavaScript','Node.js','Deno','Bun','Vite','Webpack','Turbopack','Redux','Zustand','Pinia','Vuex','MobX','Jotai','Recoil','XState','GraphQL','REST','tRPC','Prisma','Drizzle','Neo4j','Qdrant','PostgreSQL','Tailwind','shadcn/ui','Radix','Three.js','React Router','TanStack Query','SWR','Axios','Express','Fastify','SSR','CSR','SSG','ISR','RSC','Virtual DOM','Docker','Kubernetes','Vercel','AWS','Cloudflare','Edge Functions','Monorepo','Turborepo','pnpm','ESBuild','ESLint','Vitest','Playwright','AI SDK','LangChain','OpenAI','Streaming','RAG','WebSocket','SSE','Zod','OpenAPI','OAuth','JWT','Lodash','immer','CSS Modules','Emotion','MDX','Caching','CDN','CI/CD','Testing','ORM','Migration','Performance','a11y','Serverless','Lambda','Event Sourcing','CQRS','Service Worker','PWA','WebAssembly','Babel','SWC','Storybook','Prettier','Cypress','Hono','Fastify','Contentlayer','PostCSS','Sass','Micro-frontend','BFF','Core Web Vitals','LCP','CLS','State Machine','Finite Automaton','Microservice','Edge','Database','Seeding','Connection Pool','Unit Test','Integration Test','E2E Test','Snapshot','Headless UI','Framer Motion'];
+  for (let i = 0; i < nodeCount; i++) {
+    const type = types[i % types.length];
+    const angle = (i / nodeCount) * Math.PI * 2;
+    const radius = 80 + Math.random() * (isFull ? 280 : 160);
+    nodes.push({id:i,name:names[i%names.length],type,x:W/2+Math.cos(angle)*radius+(Math.random()-0.5)*60,y:H/2+Math.sin(angle)*radius+(Math.random()-0.5)*60,z:Math.random()*200-100,vx:0,vy:0,size:3+Math.random()*4,connections:0});
+  }
+  const edges = [];
+  for (let i = 0; i < nodeCount; i++) {
+    for (let j = 0; j < 2+Math.floor(Math.random()*3); j++) {
+      const target = Math.floor(Math.random() * nodeCount);
+      if (target !== i) { edges.push({source:i,target,weight:0.3+Math.random()*0.7}); nodes[i].connections++; nodes[target].connections++; }
+    }
+  }
+  let mouseX=W/2,mouseY=H/2,hoveredNode=null,selectedNode=null,dragNode=null;
+  canvas.addEventListener('mousemove',e=>{const r=canvas.getBoundingClientRect();mouseX=e.clientX-r.left;mouseY=e.clientY-r.top;hoveredNode=null;for(const n of nodes){const dx=n.screenX-mouseX,dy=n.screenY-mouseY;if(dx*dx+dy*dy<(n.size+8)*(n.size+8)){hoveredNode=n;break;}}canvas.style.cursor=hoveredNode?'pointer':'grab';if(dragNode){dragNode.x=mouseX;dragNode.y=mouseY;}});
+  canvas.addEventListener('mousedown',()=>{if(hoveredNode){dragNode=hoveredNode;selectedNode=hoveredNode;canvas.style.cursor='grabbing';}});
+  canvas.addEventListener('mouseup',()=>{dragNode=null;});
+  let t=0;
+  function animate(){
+    t+=0.005;ctx.fillStyle='#0a0a0f';ctx.fillRect(0,0,W,H);
+    nodes.forEach(n=>{n.screenX=n.x+Math.sin(t+n.id*0.3)*2;n.screenY=n.y+Math.cos(t+n.id*0.5)*2;n.screenSize=n.size*(1+n.z*0.001);});
+    edges.forEach(e=>{const s=nodes[e.source],tgt=nodes[e.target];const hl=selectedNode&&(e.source===selectedNode.id||e.target===selectedNode.id);ctx.beginPath();ctx.moveTo(s.screenX,s.screenY);const mx=(s.screenX+tgt.screenX)/2+(s.screenY-tgt.screenY)*0.1;const my=(s.screenY+tgt.screenY)/2+(tgt.screenX-s.screenX)*0.1;ctx.quadraticCurveTo(mx,my,tgt.screenX,tgt.screenY);ctx.strokeStyle=hl?'rgba(99,102,241,0.5)':`rgba(42,42,64,${0.3+e.weight*0.3})`;ctx.lineWidth=hl?1.5:0.5;ctx.stroke();});
+    nodes.forEach(n=>{const isH=hoveredNode===n,isS=selectedNode===n;const isC=selectedNode&&edges.some(e=>(e.source===selectedNode.id&&e.target===n.id)||(e.target===selectedNode.id&&e.source===n.id));let alpha=0.9;if(selectedNode&&!isS&&!isC)alpha=0.2;if(isS||isH){ctx.beginPath();ctx.arc(n.screenX,n.screenY,n.screenSize*3,0,Math.PI*2);ctx.fillStyle=n.type.color+'20';ctx.fill();}ctx.beginPath();ctx.arc(n.screenX,n.screenY,n.screenSize,0,Math.PI*2);ctx.fillStyle=n.type.color;ctx.globalAlpha=alpha;ctx.fill();ctx.globalAlpha=1;if(isFull&&(isH||isS||n.connections>4||n.size>5)){ctx.font=`${isH||isS?11:10}px -apple-system,sans-serif`;ctx.fillStyle=`rgba(232,232,240,${alpha*0.9})`;ctx.textAlign='center';ctx.fillText(n.name,n.screenX,n.screenY-n.screenSize-6);}});
+    requestAnimationFrame(animate);
+  }
+  animate();
+}
+initGraph('graph-preview-canvas', false);
+</script>
+</body>
+</html>
